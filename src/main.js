@@ -300,8 +300,7 @@ function bindEvents() {
     localStorage.setItem('ss-lang', lang);
     render();
   });
-  document.querySelector('[data-add]')
-document.querySelector('[data-admin-login]')?.addEventListener('click', () => {
+  document.querySelector('[data-admin-login]')?.addEventListener('click', () => {
     const key = prompt(lang === 'ru' ? 'Введите ключ владельца:' : 'Владелец кілтін енгіз:');
     if (key && key.trim()) {
       sessionStorage.setItem('ss-admin-key', key.trim());
@@ -339,6 +338,8 @@ document.querySelector('[data-admin-login]')?.addEventListener('click', () => {
       participants = participants.filter(p => p.id !== targetId);
       render();
     });
+  });
+
   document.querySelector('[data-add]')?.addEventListener('click', () => { modal = 'participant'; render(); });
   document.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', () => openParticipant(el.dataset.open)));
   document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', e => {
