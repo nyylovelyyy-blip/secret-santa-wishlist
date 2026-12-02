@@ -237,18 +237,29 @@ function render() {
 }
 
 function renderHome() {
+  const adminKey = sessionStorage.getItem('ss-admin-key') || '';
+  const isOwner = Boolean(adminKey);
+
   return `<section class="content">
     <div class="section-heading"><div><p class="eyebrow">THE GIFT LIST</p><h2>${t('participants')}</h2></div>
       <span class="count">${participants.length}</span></div>
     <div class="participant-grid">
-      ${participants.map((p, i) => `<button class="participant-card" data-open="${esc(p.id)}">
-        <span class="avatar">${['🎄', '🎁', '⭐', '❄️', '🧦'][i % 5]}</span>
-        <span class="participant-name">${esc(p.name)}</span>
-        <span class="wish-count">${(p.items || []).length} ${t('count')}</span><span class="arrow">↗</span>
-      </button>`).join('')}
+      ${participants.map((p, i) => `<div class="participant-card-wrap" style="position:relative;">
+        <button class="participant-card" data-open="${esc(p.id)}" style="width:100%;">
+          <span class="avatar">${['🎄', '🎁', '⭐', '❄️', '🧦'][i % 5]}</span>
+          <span class="participant-name">${esc(p.name)}</span>
+          <span class="wish-count">${(p.items || []).length} ${t('count')}</span><span class="arrow">↗</span>
+        </button>
+        ${isOwner ? `<button type="button" class="icon-btn remove" data-delete-participant="${esc(p.id)}" aria-label="${t('delete')}" style="position:absolute; top:8px; right:8px; z-index:2;">×</button>` : ''}
+      </div>`).join('')}
       ${!participants.length ? `<div class="empty-state"><div>🕯️</div><h3>${t('empty')}</h3><p>${t('first')}</p></div>` : ''}
     </div>
-    <button class="primary add-person" data-add>＋ ${t('add')}</button>
+    <button class="primary add-person" data-add>+ ${t('add')}</button>
+    <div style="margin-top: 16px; text-align: center;">
+      ${isOwner
+        ? `<button type="button" class="secondary" data-admin-logout>Владелец режимінен шығу</button>`
+        : `<button type="button" class="secondary" data-admin-login>🔑 Владелец</button>`}
+    </div>
   </section>`;
 }
 
@@ -289,6 +300,45 @@ function bindEvents() {
     localStorage.setItem('ss-lang', lang);
     render();
   });
+  document.querySelector('[data-add]')
+document.querySelector('[data-admin-login]')?.addEventListener('click', () => {
+    const key = prompt(lang === 'ru' ? 'Введите ключ владельца:' : 'Владелец кілтін енгіз:');
+    if (key && key.trim()) {
+      sessionStorage.setItem('ss-admin-key', key.trim());
+      render();
+    }
+  });
+
+  document.querySelector('[data-admin-logout]')?.addEventListener('click', () => {
+    sessionStorage.removeItem('ss-admin-key');
+    render();
+  });
+
+  document.querySelectorAll('[data-delete-participant]').forEach(el => {
+    el.addEventListener('click', async e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetId = el.dataset.deleteParticipant;
+      const adminKey = sessionStorage.getItem('ss-admin-key') || '';
+      const confirmText = lang === 'ru' ? 'Удалить этого участника и его список?' : 'Бұл қатысушыны және оның тізімін өшіресің бе?';
+      if (!confirm(confirmText)) return;
+
+      if (supabase) {
+        const { data, error } = await supabase.rpc('delete_participant_admin', {
+          p_participant_id: targetId,
+          p_admin_key: adminKey
+        });
+        if (error || !data) {
+          alert(lang === 'ru' ? 'Неверный ключ владельца или ошибка.' : 'Владелец кілті қате немесе өшіру мүмкін болмады.');
+          sessionStorage.removeItem('ss-admin-key');
+          render();
+          return;
+        }
+      }
+
+      participants = participants.filter(p => p.id !== targetId);
+      render();
+    });
   document.querySelector('[data-add]')?.addEventListener('click', () => { modal = 'participant'; render(); });
   document.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', () => openParticipant(el.dataset.open)));
   document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', e => {
